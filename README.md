@@ -58,9 +58,9 @@ See [MENU_OPTIONS.md](MENU_OPTIONS.md) for the options and per-level modes.
 - [SuperBLT](https://superblt.znix.xyz/).
 - [Keepers](https://github.com/met94/payday2-mod-Keepers) — **required**. The
   route engine calls Keepers' special-objective API directly, so Monkeepers no
-  longer works as a standalone mod. SuperBLT treats the missing dependency as an
-  error: it offers to download Keepers and keeps Monkeepers disabled until
-  Keepers is installed.
+  longer works as a standalone mod. SuperBLT reports the missing dependency and
+  offers the Keepers download. Keepers 239.2 (or newer) is recommended; 239.1
+  still works.
 
 ## Installation
 
@@ -96,15 +96,26 @@ collide with a fork build. Release tags mirror the version (`v87.2`).
 ## Changes in 87.2
 
 - Load priority is **99**, so Monkeepers always loads after LIES (100) and
-  before Iter (40), Keepers (10), Useful Bots (0) and The Fixes (-10).
+  before Iter (40), Useful Bots (0) and The Fixes (-10). Keepers is expected at
+  priority **10**; Keepers 239.1 has no `priority` key and therefore loads at 0.
 - Keepers is a hard dependency. The route engine calls
   `Keepers:get_special_objective`, `Keepers:on_completed_SO`,
   `Keepers:on_failed_SO` and the interactable queries directly, so a standalone
-  Monkeepers install is unsupported. SuperBLT prompts for Keepers and keeps
-  Monkeepers disabled while it is missing.
-- The `TeamAILogicIdle.action_complete_clbk` override is gone. LIES V8.58 owns
-  that function and already carries the `action_expired` guard this mod needed.
-  Behaviour-neutral in 248.2: no team-AI code sets `action_expired`.
+  Monkeepers install is unsupported. SuperBLT reports the missing dependency and
+  offers the Keepers download.
+- `TeamAILogicIdle.action_complete_clbk` is a **conditional wrapper** again, not
+  a full replacement. Normal completions are delegated to LIES, so LIES keeps
+  its `shoot`/`walk` branches; only when `internal_data.action_expired` is set
+  does Monkeepers run the guarded 248.2 body. That flag is set by
+  `CopLogicIdle.clbk_action_timeout` (248.2
+  `lib/units/enemies/cop/logics/coplogicidle.lua:1018`), a path Keepers forces by
+  setting `objective.action_duration = 0`. The guard is preserved for LIES V8.57
+  and older, whose `action_complete_clbk` has no `action_expired` check; LIES
+  V8.58 is the target version, not a shipped requirement.
+- The file-scope `Keepers` check in `lua/interactionext.lua` is removed. The
+  `Keepers` global is created in Keepers' `menumanager` hook, which loads after
+  Monkeepers, so the check always returned and `BaseInteractionExt:set_active`
+  was never installed. Shelf-carry routing is active again.
 - Bag logistics, routing, ziplines and vehicle dropzones are unchanged.
 
 ## Changes in 87.1
@@ -121,8 +132,8 @@ collide with a fork build. Release tags mirror the version (`v87.2`).
 
 ## Compatibility
 
-Monkeepers hooks 11 game files: mission elements, player and route manager,
-bag/carry data, cop logic, team AI movement, ziplines and vehicles.
+Monkeepers hooks 12 game files: mission elements, player and route manager,
+bag/carry data, cop logic, team AI movement and idle, ziplines and vehicles.
 
 ### Load order in the AI suite
 
@@ -130,21 +141,26 @@ SuperBLT loads higher `priority` first. The supported order is:
 
 | Priority | Mod | Owns |
 | --- | --- | --- |
-| 100 | **LIES** | enemy AI, and `TeamAILogicIdle.action_complete_clbk` (including the `action_expired` guard) |
+| 100 | **LIES** | enemy AI, and `TeamAILogicIdle.action_complete_clbk` (guarded in V8.58 and newer) |
 | 99 | **Monkeepers** (this mod) | bag logistics: routes, carry objectives, bag ziplines, vehicle dropzone filters |
 | 40 | **Iter** | navigation and nav links |
 | 10 | **Keepers** | bot orders, special objectives, shelf/put-back workflow |
 | 0 | **Useful Bots** | bot combat |
 | -10 | **The Fixes** | general bug fixes |
 
+Keepers 10 is the target priority. Keepers 239.1 has no `priority` key, so it
+loads at the default 0 — that order is still supported.
+
 - **Keepers is required** (`dependencies` in `mod.txt`). The route engine calls
   `Keepers:get_special_objective`, `Keepers:on_completed_SO`,
   `Keepers:on_failed_SO` and the interactable queries directly; there is no
-  standalone mode. If Keepers is missing, SuperBLT reports a missing dependency,
-  offers the download and keeps Monkeepers disabled.
-- **LIES owns `TeamAILogicIdle.action_complete_clbk`.** Monkeepers 87.2 dropped
-  its own full override of that function, so LIES's team idle behaviour is not
-  replaced by a frozen copy of the vanilla body.
+  standalone mode. If Keepers is missing, SuperBLT reports the missing dependency
+  and offers the download.
+- **LIES owns `TeamAILogicIdle.action_complete_clbk`.** Monkeepers wraps that
+  function instead of replacing it: normal completions go straight to LIES, and
+  the guarded copy of the 248.2 body runs only for the `action_expired` path.
+  That keeps the guard for LIES V8.57 and older — V8.58 is a target, not a
+  shipped dependency.
 - **Monkeepers owns bag logistics.** Keepers supplies the objective objects;
   Monkeepers decides where bags go, whether a bot can use a zipline for a bag,
   and which vehicle dropzones accept a given bag.

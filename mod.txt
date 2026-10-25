@@ -55,6 +55,10 @@
 			"script_path" : "lua/teamaimovement.lua"
 		},
 		{
+			"hook_id" : "lib/units/player_team/logics/teamailogicidle",
+			"script_path" : "lua/teamailogicidle.lua"
+		},
+		{
 			"hook_id" : "lib/units/props/carrydata",
 			"script_path" : "lua/carrydata.lua"
 		},
