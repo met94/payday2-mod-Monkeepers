@@ -4,14 +4,15 @@ AI teammates carry and route loot bags like players - a community-maintained
 fork of TdlQ's [Monkeepers](http://pd2mods.z77.fr/monkeepers.html), updated for
 **PAYDAY 2 248.2** (64-bit, SuperBLT).
 
-Version **87.1** is the first fork release: upstream r87 plus 248.2 fixes for
-person-and-bag ziplines and vehicle dropzones.
+Version **87.2** is the current fork release: upstream r87 plus the 248.2 fixes
+for person-and-bag ziplines and vehicle dropzones, a fixed load order in the AI
+suite, and a hard Keepers dependency.
 
 ## Status
 
 - Upstream: TdlQ, last revision r87.
 - This repository: fork maintenance by met94.
-- Base: upstream r87; first fork release 87.1.
+- Base: upstream r87; fork releases 87.1, 87.2.
 - Verification: static compatibility checks against the 248.2 game Lua; an
   in-game smoke test is still pending.
 - Auto-updates come from this repository's GitHub releases, not from
@@ -41,8 +42,8 @@ they can take the job.
 - Per-level bag behaviour: **None**, **Same bag contents**, **Same bag weight**
   (default) or **All**.
 - Bots catch bags thrown at them, with a toggle to disable it.
-- With Keepers installed, bots use bag-capable ziplines, including the
-  person-and-bag `"both"` type, and pick bags up from shelves.
+- Bots use bag-capable ziplines, including the person-and-bag `"both"` type, and
+  pick bags up from shelves.
 - Vehicle delivery follows 248.2 rules: a vehicle that is not accepting loot is
   ignored, and each vehicle's allowed bag list / unique-loot and bag-value rules
   are respected.
@@ -55,15 +56,17 @@ See [MENU_OPTIONS.md](MENU_OPTIONS.md) for the options and per-level modes.
 
 - PAYDAY 2 248.2, 64-bit.
 - [SuperBLT](https://superblt.znix.xyz/).
-- Keepers is optional but recommended. Without it, bots cannot be ordered in
-  stealth, put-back orders do not exist, and shelf/zipline transport is
-  unavailable; basic pickup-to-drop routes still work.
+- [Keepers](https://github.com/met94/payday2-mod-Keepers) — **required**. The
+  route engine calls Keepers' special-objective API directly, so Monkeepers no
+  longer works as a standalone mod. SuperBLT treats the missing dependency as an
+  error: it offers to download Keepers and keeps Monkeepers disabled until
+  Keepers is installed.
 
 ## Installation
 
 1. Close PAYDAY 2.
 2. Remove or rename an older `Monkeepers` folder in `...\PAYDAY 2\mods\`.
-3. Download `Monkeepers_v87.1.zip` from
+3. Download `Monkeepers_v87.2.zip` from
    [Releases](https://github.com/met94/payday2-mod-Monkeepers/releases/latest)
    and extract it so the result is exactly:
    `...\PAYDAY 2\mods\Monkeepers\mod.txt`
@@ -83,11 +86,26 @@ If you download the GitHub source ZIP instead, rename the extracted
 Versions use `<upstream revision>.<fork release>`:
 
 - `87.1` is the first fork release on top of upstream r87;
-- `87.2`, `87.3`, ... are later fork releases on the same upstream base;
+- `87.2` is the current fork release (AI-suite load order + required Keepers);
+- `87.3`, ... are later fork releases on the same upstream base;
 - after merging a new upstream revision the base changes (`88.1`).
 
 Upstream integer revisions are never reused, so a future TdlQ release cannot
-collide with a fork build. Release tags mirror the version (`v87.1`).
+collide with a fork build. Release tags mirror the version (`v87.2`).
+
+## Changes in 87.2
+
+- Load priority is **99**, so Monkeepers always loads after LIES (100) and
+  before Iter (40), Keepers (10), Useful Bots (0) and The Fixes (-10).
+- Keepers is a hard dependency. The route engine calls
+  `Keepers:get_special_objective`, `Keepers:on_completed_SO`,
+  `Keepers:on_failed_SO` and the interactable queries directly, so a standalone
+  Monkeepers install is unsupported. SuperBLT prompts for Keepers and keeps
+  Monkeepers disabled while it is missing.
+- The `TeamAILogicIdle.action_complete_clbk` override is gone. LIES V8.58 owns
+  that function and already carries the `action_expired` guard this mod needed.
+  Behaviour-neutral in 248.2: no team-AI code sets `action_expired`.
+- Bag logistics, routing, ziplines and vehicle dropzones are unchanged.
 
 ## Changes in 87.1
 
@@ -103,14 +121,35 @@ collide with a fork build. Release tags mirror the version (`v87.1`).
 
 ## Compatibility
 
-Monkeepers hooks 12 game files: mission elements, player and route manager,
-bag/carry data, cop logic, team AI movement/idle, ziplines and vehicles.
+Monkeepers hooks 11 game files: mission elements, player and route manager,
+bag/carry data, cop logic, team AI movement, ziplines and vehicles.
 
-Keepers is the intended companion. Keep Monkeepers at priority **100** and
-Keepers at its default **0**. Both mods wrap `MissionScript._create_elements`
-and chain correctly, but `TeamAILogicIdle.action_complete_clbk` is a full
-override here that Keepers wraps, so the tested and supported order is
-Monkeepers first.
+### Load order in the AI suite
+
+SuperBLT loads higher `priority` first. The supported order is:
+
+| Priority | Mod | Owns |
+| --- | --- | --- |
+| 100 | **LIES** | enemy AI, and `TeamAILogicIdle.action_complete_clbk` (including the `action_expired` guard) |
+| 99 | **Monkeepers** (this mod) | bag logistics: routes, carry objectives, bag ziplines, vehicle dropzone filters |
+| 40 | **Iter** | navigation and nav links |
+| 10 | **Keepers** | bot orders, special objectives, shelf/put-back workflow |
+| 0 | **Useful Bots** | bot combat |
+| -10 | **The Fixes** | general bug fixes |
+
+- **Keepers is required** (`dependencies` in `mod.txt`). The route engine calls
+  `Keepers:get_special_objective`, `Keepers:on_completed_SO`,
+  `Keepers:on_failed_SO` and the interactable queries directly; there is no
+  standalone mode. If Keepers is missing, SuperBLT reports a missing dependency,
+  offers the download and keeps Monkeepers disabled.
+- **LIES owns `TeamAILogicIdle.action_complete_clbk`.** Monkeepers 87.2 dropped
+  its own full override of that function, so LIES's team idle behaviour is not
+  replaced by a frozen copy of the vanilla body.
+- **Monkeepers owns bag logistics.** Keepers supplies the objective objects;
+  Monkeepers decides where bags go, whether a bot can use a zipline for a bag,
+  and which vehicle dropzones accept a given bag.
+- **Useful Bots owns bot combat** and **Iter owns navigation**; Monkeepers does
+  not hook either.
 
 Settings are saved to `...\PAYDAY 2\mods\saves\monkeepers.txt`; only per-level
 behaviours that differ from the default are stored.
@@ -152,7 +191,7 @@ a release tagged `v<version>`. The asset is an array containing `ident`
 - Original mod, design and code: **TdlQ**.
 - Translations: NewPJzuza (Thai), LR_Daring/Arknights (Chinese), HYGRAWSKY
   (Portuguese), Kilowide (Spanish).
-- Fork maintenance 87.1: **met94**.
+- Fork maintenance 87.1-87.2: **met94**.
 
 ## License
 

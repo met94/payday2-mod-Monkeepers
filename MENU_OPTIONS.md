@@ -48,6 +48,31 @@ routes.
 You do not need to configure routes manually; Keepers' put-back-in-place order
 feeds the same system.
 
-Keepers is also required for shelf pickups and zipline transport, and for waking
-bots in stealth (secondary "Stop AI" control) so they can start carrying.
-Basic pickup-to-drop routes work without Keepers.
+## Keepers is required
+
+Monkeepers ships a hard `dependencies` entry for **Keepers** (which loads at
+priority 10). The route engine calls Keepers' special-objective API directly,
+so there is no standalone mode: if Keepers is missing, SuperBLT reports a missing
+dependency, offers the download and keeps Monkeepers disabled until Keepers is
+installed.
+
+Shelf pickups, bag-capable ziplines and the secondary "Stop AI" control that
+wakes bots in stealth all run through Keepers' objectives and orders.
+
+## Compatibility
+
+Load order in the AI suite (`priority`, higher loads first):
+
+| Priority | Mod | Owns |
+| --- | --- | --- |
+| 100 | LIES | enemy AI, `TeamAILogicIdle.action_complete_clbk` |
+| 99 | Monkeepers | bag logistics: routes, carry objectives, bag ziplines, vehicle dropzones |
+| 40 | Iter | navigation and nav links |
+| 10 | Keepers | bot orders, special objectives, shelf/put-back workflow |
+| 0 | Useful Bots | bot combat |
+| -10 | The Fixes | general bug fixes |
+
+Monkeepers 87.2 no longer overrides `TeamAILogicIdle.action_complete_clbk`;
+LIES V8.58 owns it with the `action_expired` guard. Nothing in this menu changes
+because of that: bag completion, shelf pickup and zipline options keep working
+through Keepers' objectives.

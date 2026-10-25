@@ -1,3 +1,10 @@
+Revision 87.2 — 2026-10-25:
+- load priority is now 99, so Monkeepers always loads after LIES (100) and before Iter (40), Keepers (10), Useful Bots (0) and The Fixes (-10)
+- added a hard Keepers dependency: the route engine calls `Keepers:get_special_objective`, `Keepers:on_completed_SO`, `Keepers:on_failed_SO` and the interactable queries directly, so a standalone install is not supported; SuperBLT now prompts for Keepers and disables Monkeepers while it is missing
+- removed the `TeamAILogicIdle.action_complete_clbk` override (lua/teamailogicidle.lua): LIES V8.58 owns that function and already carries the `action_expired` guard this override added. Behaviour-neutral in 248.2 because no team-AI code ever sets `action_expired`
+- bag logistics, routing, ziplines and vehicle dropzones are unchanged
+Player notes: your bots carry and route bags exactly as before. Bag completion logic no longer replaces LIES's team idle behaviour, so bots keep LIES's idle handling instead of a duplicate copy of it. Keepers is now a required install: if it is missing, SuperBLT asks you to download it and keeps Monkeepers disabled until it is there.
+
 Revision 87.1:
 - fixed bots not using ziplines whose usage type is "both" (person and bag)
 - fixed routing bags to vehicles that are not accepting loot
