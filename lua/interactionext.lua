@@ -44,9 +44,10 @@ function CarryInteractionExt:sync_interacted(peer, player, ...)
 	mkp_original_carryinteractionext_syncinteracted(self, peer, player, ...)
 end
 
-if not Keepers then
-	return
-end
+-- Keepers is a hard dependency and creates the `Keepers` global in its
+-- menumanager hook, i.e. after this file loads. Do not test it at file scope:
+-- the guard would always return and BaseInteractionExt:set_active would never
+-- be installed. By the time set_active runs, Keepers exists.
 
 local mkp_original_baseinteractionext_setactive = BaseInteractionExt.set_active
 function BaseInteractionExt:set_active(...)

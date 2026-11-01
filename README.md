@@ -4,16 +4,25 @@ AI teammates carry and route loot bags like players - a community-maintained
 fork of TdlQ's [Monkeepers](http://pd2mods.z77.fr/monkeepers.html), updated for
 **PAYDAY 2 248.2** (64-bit, SuperBLT).
 
-Version **87.1** is the first fork release: upstream r87 plus 248.2 fixes for
-person-and-bag ziplines and vehicle dropzones.
+Version **87.3** is the current fork release: upstream r87 plus the 248.2 fixes
+for person-and-bag ziplines and vehicle dropzones, a fixed load order in the AI
+suite, and a hard Keepers dependency.
 
 ## Status
 
 - Upstream: TdlQ, last revision r87.
 - This repository: fork maintenance by met94.
-- Base: upstream r87; first fork release 87.1.
-- Verification: static compatibility checks against the 248.2 game Lua; an
-  in-game smoke test is still pending.
+- Base: upstream r87; fork releases 87.1, 87.2, 87.3.
+- Verification: static compatibility checks against the 248.2 game Lua. The only
+  live evidence is a log line, and it proves a Monkeepers build loaded, not which
+  one: the 87.2 tree was what ran on 2026-11-01, logging
+  `Setting up mod 'Monkeepers'` in `mods\logs\2026_11_01_log.txt`, no
+  `FATAL ERROR`. The 87.3 change is the same tree with the team-idle override
+  removed; the behavioural checks below are still open:
+  - bots pick up bags from shelves and register carry objectives,
+  - bots clear their shooting/advancing state after a Keepers-forced action
+    expiry,
+  - bag transport, ziplines and vehicle dropzones behave as in 87.2.
 - Auto-updates come from this repository's GitHub releases, not from
   `pd2mods.z77.fr`. The upstream feed only knows about upstream packages.
 
@@ -41,8 +50,8 @@ they can take the job.
 - Per-level bag behaviour: **None**, **Same bag contents**, **Same bag weight**
   (default) or **All**.
 - Bots catch bags thrown at them, with a toggle to disable it.
-- With Keepers installed, bots use bag-capable ziplines, including the
-  person-and-bag `"both"` type, and pick bags up from shelves.
+- Bots use bag-capable ziplines, including the person-and-bag `"both"` type, and
+  pick bags up from shelves.
 - Vehicle delivery follows 248.2 rules: a vehicle that is not accepting loot is
   ignored, and each vehicle's allowed bag list / unique-loot and bag-value rules
   are respected.
@@ -55,15 +64,17 @@ See [MENU_OPTIONS.md](MENU_OPTIONS.md) for the options and per-level modes.
 
 - PAYDAY 2 248.2, 64-bit.
 - [SuperBLT](https://superblt.znix.xyz/).
-- Keepers is optional but recommended. Without it, bots cannot be ordered in
-  stealth, put-back orders do not exist, and shelf/zipline transport is
-  unavailable; basic pickup-to-drop routes still work.
+- [Keepers](https://github.com/met94/payday2-mod-Keepers) — **required**. The
+  route engine calls Keepers' special-objective API directly, so Monkeepers no
+  longer works as a standalone mod. SuperBLT reports the missing dependency and
+  offers the Keepers download. Keepers 239.2 (this release) is recommended; 239.1
+  still works.
 
 ## Installation
 
 1. Close PAYDAY 2.
 2. Remove or rename an older `Monkeepers` folder in `...\PAYDAY 2\mods\`.
-3. Download `Monkeepers_v87.1.zip` from
+3. Download `Monkeepers_v87.3.zip` from
    [Releases](https://github.com/met94/payday2-mod-Monkeepers/releases/latest)
    and extract it so the result is exactly:
    `...\PAYDAY 2\mods\Monkeepers\mod.txt`
@@ -83,11 +94,74 @@ If you download the GitHub source ZIP instead, rename the extracted
 Versions use `<upstream revision>.<fork release>`:
 
 - `87.1` is the first fork release on top of upstream r87;
-- `87.2`, `87.3`, ... are later fork releases on the same upstream base;
+- `87.2` added the AI-suite load order and the required Keepers dependency;
+- `87.3` retired the team-idle override that the suite's LIES build now owns;
+- `87.4`, ... are later fork releases on the same upstream base;
 - after merging a new upstream revision the base changes (`88.1`).
 
 Upstream integer revisions are never reused, so a future TdlQ release cannot
-collide with a fork build. Release tags mirror the version (`v87.1`).
+collide with a fork build. Release tags mirror the version (`v87.3`).
+
+## Changes in 87.3
+
+- `lua/teamailogicidle.lua` is retired, together with its
+  `lib/units/player_team/logics/teamailogicidle` hook. The `action_expired` guard
+  comes from the suite's LIES build (this fork, V8.58+; V8.83 today): it sits at
+  `lua/teamailogics/teamailogicidle.lua:434` and keeps the `shoot` / `walk`
+  branches right after it (`:438-443`). Stock upstream LIES does not carry that
+  guard, so a Monkeepers-only install on stock LIES keeps stock behaviour:
+  vanilla `lib/units/player_team/logics/teamailogicidle.lua:808-811` completes an
+  expired `act`, and only an interrupted one (`:812-813`,
+  `not action:expired()`) fails it.
+- Why it had to go: the wrapper delegated normal completions to LIES but ran its
+  own 248.2 body once `internal_data.action_expired` was true. That body copies
+  only the `turn` and `act` branches. The flag is set once at
+  `lib/units/enemies/cop/logics/coplogicidle.lua:1018` and is only dropped when
+  the idle logic is re-entered (`TeamAILogicIdle.enter` builds a fresh
+  `internal_data`, 248.2 `teamailogicidle.lua:15,40`), so for the rest of that
+  idle session `shoot` / `walk` completions also no longer cleared
+  `internal_data.shooting` / `advancing`. Removing the wrapper hands that
+  clearing back to LIES.
+- Residual, and it is the same in both paths: the guard at LIES `:434` only
+  suppresses `objective_failed_clbk` for a later interrupted `act` in the same
+  idle session. That action is then neither completed nor failed - the reduced
+  body and the fork guard both drop the objective without a callback. Neither
+  path changes the expiry case, which completes.
+- `lua/interactionext.lua` keeps the shelf-carry fix, which is the real player
+  value of 87.2: the file-scope `if not Keepers then return end` check is gone.
+  That the removed check always fired is a hypothesis, not a proven fact: the
+  require order points the other way (`lib/setups/setup.lua:43` requires
+  MenuManager, where Keepers sets `_G.Keepers` in `lua\menumanager.lua:27`,
+  before `lib/setups/gamesetup.lua:160` requires InteractionExt). The change is
+  harmless either way - the hook is a wrapper, not a replacement.
+- Load priority (99) and the hard Keepers dependency are unchanged.
+
+## Changes in 87.2
+
+- Load priority is **99**, so Monkeepers always loads after LIES (100) and
+  before Iter (40), Useful Bots (0) and The Fixes (-10). Keepers is expected at
+  priority **10**; Keepers 239.1 has no `priority` key and therefore loads at 0.
+- Keepers is a hard dependency. The route engine calls
+  `Keepers:get_special_objective`, `Keepers:on_completed_SO`,
+  `Keepers:on_failed_SO` and the interactable queries directly, so a standalone
+  Monkeepers install is unsupported. SuperBLT reports the missing dependency and
+  offers the Keepers download.
+- `TeamAILogicIdle.action_complete_clbk` was wrapped conditionally instead of
+  replaced: normal completions were delegated to LIES, and the guarded 248.2
+  body ran only when `internal_data.action_expired` was set. **Superseded by
+  87.3**, which removes the wrapper entirely (see above). Two corrections to
+  what this entry originally claimed: `objective.action_duration = 0` is set by
+  Keepers' `lua\teamailogicidle.lua:15`, not by the 248.2 game file, and the LIES
+  release shipped in the suite is V8.58+ (V8.83 today) - the guard has been in
+  the suite's LIES fork since V8.58, it was never an unreleased "target".
+- The file-scope `Keepers` check in `lua/interactionext.lua` is removed. That the
+  check always returned is a hypothesis: `_G.Keepers` is set in Keepers'
+  `lua\menumanager.lua:27`, and the require order (`lib/setups/setup.lua:43`
+  before `lib/setups/gamesetup.lua:160`) suggests it was set before this file
+  loaded. The removal is behaviour-neutral when the check passed, and fixes an
+  uninstalled `BaseInteractionExt:set_active` when it did not. Shelf-carry
+  routing is active either way.
+- Bag logistics, routing, ziplines and vehicle dropzones are unchanged.
 
 ## Changes in 87.1
 
@@ -103,14 +177,43 @@ collide with a fork build. Release tags mirror the version (`v87.1`).
 
 ## Compatibility
 
-Monkeepers hooks 12 game files: mission elements, player and route manager,
-bag/carry data, cop logic, team AI movement/idle, ziplines and vehicles.
+Monkeepers hooks 11 game files: mission elements, player and route manager,
+bag/carry data, cop logic, team AI movement, interactions, ziplines and
+vehicles.
 
-Keepers is the intended companion. Keep Monkeepers at priority **100** and
-Keepers at its default **0**. Both mods wrap `MissionScript._create_elements`
-and chain correctly, but `TeamAILogicIdle.action_complete_clbk` is a full
-override here that Keepers wraps, so the tested and supported order is
-Monkeepers first.
+### Load order in the AI suite
+
+SuperBLT loads higher `priority` first. The supported order is:
+
+| Priority | Mod | Owns |
+| --- | --- | --- |
+| 100 | **LIES** | enemy AI, and `TeamAILogicIdle.action_complete_clbk` (guard in the suite build, V8.58 and newer) |
+| 99 | **Monkeepers** (this mod) | bag logistics: routes, carry objectives, bag ziplines, vehicle dropzone filters |
+| 40 | **Iter** | navigation and nav links |
+| 10 | **Keepers** | bot orders, special objectives, shelf/put-back workflow |
+| 0 | **Useful Bots** | bot combat |
+| -10 | **The Fixes** | general bug fixes |
+
+Keepers 10 is the target priority. Keepers 239.1 has no `priority` key, so it
+loads at the default 0 — that order is still supported.
+
+- **Keepers is required** (`dependencies` in `mod.txt`). The route engine calls
+  `Keepers:get_special_objective`, `Keepers:on_completed_SO`,
+  `Keepers:on_failed_SO` and the interactable queries directly; there is no
+  standalone mode. If Keepers is missing, SuperBLT reports the missing dependency
+  and offers the download.
+- **LIES owns `TeamAILogicIdle.action_complete_clbk`.** Monkeepers no longer
+  hooks that function at all: since 87.3 the override is gone and the guard for
+  an expired action comes from LIES. Monkeepers is supported with the suite's
+  LIES build (the fork that added the guard in V8.58, V8.83 today); without any
+  LIES the callback falls back to vanilla, where an expired `act` completes the
+  objective and only an interrupted one fails. Monkeepers relies on LIES, when
+  present, loading first, as the priority table implies.
+- **Monkeepers owns bag logistics.** Keepers supplies the objective objects;
+  Monkeepers decides where bags go, whether a bot can use a zipline for a bag,
+  and which vehicle dropzones accept a given bag.
+- **Useful Bots owns bot combat** and **Iter owns navigation**; Monkeepers does
+  not hook either.
 
 Settings are saved to `...\PAYDAY 2\mods\saves\monkeepers.txt`; only per-level
 behaviours that differ from the default are stored.
@@ -152,7 +255,7 @@ a release tagged `v<version>`. The asset is an array containing `ident`
 - Original mod, design and code: **TdlQ**.
 - Translations: NewPJzuza (Thai), LR_Daring/Arknights (Chinese), HYGRAWSKY
   (Portuguese), Kilowide (Spanish).
-- Fork maintenance 87.1: **met94**.
+- Fork maintenance 87.1-87.3: **met94**.
 
 ## License
 
