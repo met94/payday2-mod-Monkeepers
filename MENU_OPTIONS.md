@@ -48,37 +48,24 @@ routes.
 You do not need to configure routes manually; Keepers' put-back-in-place order
 feeds the same system.
 
-## Keepers is required
+## Compatibility
 
-Monkeepers ships a hard `dependencies` entry for **Keepers** (expected at
-priority 10; 239.1 has no `priority` key and loads at 0). The route engine calls
-Keepers' special-objective API directly, so there is no standalone mode: if
-Keepers is missing, SuperBLT reports the missing dependency and offers the
-download. Keepers 239.2 (this release) is recommended; 239.1 still works.
+Monkeepers hooks 11 game files: mission elements, player and route manager,
+bag/carry data, cop logic, team AI movement, interactions, ziplines and
+vehicles.
+
+- **Keepers is required** (`dependencies` in `mod.txt`). The route engine calls
+  Keepers' special-objective API directly, so there is no standalone mode: if
+  Keepers is missing, SuperBLT reports the missing dependency and offers the
+  download.
 
 Shelf pickups, bag-capable ziplines and the secondary "Stop AI" control that
 wakes bots in stealth all run through Keepers' objectives and orders. Bots can
 now register carry objectives when a bag shelf activates.
 
-## Compatibility
-
-Load order in the AI suite (`priority`, higher loads first):
-
-| Priority | Mod | Owns |
-| --- | --- | --- |
-| 100 | LIES | enemy AI, `TeamAILogicIdle.action_complete_clbk` |
-| 99 | Monkeepers | bag logistics: routes, carry objectives, bag ziplines, vehicle dropzones |
-| 40 | Iter | navigation and nav links |
-| 10 | Keepers | bot orders, special objectives, shelf/put-back workflow |
-| 0 | Useful Bots | bot combat |
-| -10 | The Fixes | general bug fixes |
-
-Keepers 10 is the target priority; Keepers 239.1 has no `priority` key and loads
-at 0, which is also supported.
-
 Since 87.3 Monkeepers does not hook `TeamAILogicIdle.action_complete_clbk` at all:
 the suite's LIES build owns it and carries the expired-action guard itself (fork,
-V8.58 and newer; V8.83 today). Stock upstream LIES has no such guard, so a
+8.57.2 and newer; 8.57.27 today). Stock upstream LIES has no such guard, so a
 Monkeepers-only install on stock LIES keeps vanilla behaviour: an expired `act`
 completes the objective, and only an interrupted one fails it. Nothing in this
 menu changes because of that: bag completion, shelf pickup and zipline options
