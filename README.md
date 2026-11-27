@@ -1,12 +1,11 @@
 # Monkeepers
 
-AI teammates carry and route loot bags like players — a community-maintained
-fork of TdlQ's [Monkeepers](http://pd2mods.z77.fr/monkeepers.html), updated for
-**PAYDAY 2 248.2** (64-bit, SuperBLT).
+AI teammates carry and route loot bags like players. This is a
+community-maintained fork of TdlQ's
+[Monkeepers](http://pd2mods.z77.fr/monkeepers.html) for **PAYDAY 2 249**
+(64-bit, SuperBLT).
 
-Version **87.4** is the current fork release: upstream r87 plus the 248.2 fixes
-for person-and-bag ziplines, vehicle dropzones and the hard Keepers dependency.
-87.4 was documentation only.
+- **Current release:** `87.4`
 
 ## Part of the AI suite
 
@@ -15,10 +14,10 @@ Tested as one stack and meant to run with it. One download for all four:
 
 | Mod | Repo | Role |
 | --- | --- | --- |
-| **LIES** | [met94/Little-Intelligence-Enhancements-x64](https://github.com/met94/Little-Intelligence-Enhancements-x64) | enemy AI: detection, aim, cover, travel |
-| **Iter** | [met94/payday2-mod-Iter](https://github.com/met94/payday2-mod-Iter) | navigation, coarse search, nav-link queue, level nav fixes |
-| **Keepers** | [met94/payday2-mod-Keepers](https://github.com/met94/payday2-mod-Keepers) | bot orders, revives, jokers |
-| **Monkeepers** (this mod) | [met94/payday2-mod-Monkeepers](https://github.com/met94/payday2-mod-Monkeepers) | bot bag logistics |
+| **LIES** | [met94/Little-Intelligence-Enhancements-x64](https://github.com/met94/Little-Intelligence-Enhancements-x64) | enemy AI |
+| **Iter** | [met94/payday2-mod-Iter](https://github.com/met94/payday2-mod-Iter) | navigation and pathing |
+| **Keepers** | [met94/payday2-mod-Keepers](https://github.com/met94/payday2-mod-Keepers) | bot orders and revives |
+| **Monkeepers** (this mod) | [met94/payday2-mod-Monkeepers](https://github.com/met94/payday2-mod-Monkeepers) | bot bag handling |
 | **Useful Bots** 2.6.4 + HopLib 2.1.2 (by Hoppip, not part of this set) | [ModWorkshop #31221](https://modworkshop.net/mod/31221) | bot combat and utility |
 | The Fixes (optional) | [ModWorkshop #23732](https://modworkshop.net/mod/23732) | general game fixes |
 
@@ -41,24 +40,23 @@ job.
 - Per-level bag behaviour: **None**, **Same bag contents**, **Same bag weight**
   (default) or **All**.
 - Bots catch bags thrown at them, with a toggle to disable it.
-- Bots use bag-capable ziplines, including the person-and-bag `"both"` type, and
+- Bots use bag-capable ziplines, including the combined player-and-bag one, and
   pick bags up from shelves.
-- Vehicle delivery follows 248.2 rules: a vehicle that is not accepting loot is
-  ignored, and each vehicle's allowed bag list / unique-loot and bag-value rules
-  are respected.
+- Vehicles only accept bags they should: not-accepting vehicles are ignored, and
+  each vehicle's allowed bags and unique-loot rules still apply.
 - Host keybind deletes all routes and cancels outstanding carry objectives.
-- Keepers integration: put-back-in-place orders and the full loot workflow.
+- Works with Keepers' orders, including putting a bag back where it came from.
 
 See [MENU_OPTIONS.md](MENU_OPTIONS.md) for the options and per-level modes.
 
 ## Requirements
 
-- PAYDAY 2 248.2, 64-bit.
+- PAYDAY 2 249, 64-bit.
 - [SuperBLT](https://superblt.znix.xyz/).
 - [Keepers](https://github.com/met94/payday2-mod-Keepers) — **required**.
-  Monkeepers is not a standalone mod: the route engine calls Keepers'
-  special-objective API directly. SuperBLT reports the missing dependency and
-  offers the Keepers download.
+  Monkeepers is not a standalone mod: the route engine uses Keepers' order
+  system directly. SuperBLT reports the missing dependency and offers the
+  Keepers download.
 
 ## Installation
 
@@ -88,18 +86,16 @@ endpoint is not referenced — it only knows the upstream package. Versions are
 
 ## Compatibility
 
-- **Keepers is required** and must be installed; Monkeepers uses its
-  special-objective API and order integration.
-- **LIES** owns the bot idle completion path that Monkeepers used to override.
-  Since 87.3 Monkeepers no longer hooks it at all; the expired-action guard
-  comes from the suite's LIES build. Without any LIES the callback falls back to
-  vanilla behaviour.
-- **Iter** owns navigation and **Useful Bots** owns bot combat; Monkeepers hooks
-  neither.
+- **Keepers is required** and must be installed. Monkeepers uses Keepers'
+  order system for its bag work.
+- **LIES** handles enemy AI; Monkeepers does not touch it. Without LIES the bag
+  work still runs normally.
+- **Iter** handles navigation and **Useful Bots** handles bot combat;
+  Monkeepers does not interfere with either.
 - **The Fixes** is optional.
 
-If the suite misbehaves, check `...\PAYDAY 2\mods\logs\` — the expected line is
-`Setting up mod 'Monkeepers'` and there should be no `FATAL ERROR`.
+If something breaks, the game log in `...\PAYDAY 2\mods\logs\` lists the mods
+that loaded; attach the latest one to an issue.
 
 Function-level details: [`MAINTAINING.md`](MAINTAINING.md).
 
